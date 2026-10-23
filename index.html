@@ -1,0 +1,218 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#24324a"><link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-192.png">
+<title>Steady — sugar, one day at a time</title>
+<style>
+:root{--bg:#24324a;--card:#33456a;--card2:#3f5480;--txt:#fbecc8;--dim:#d9c79e;--acc:#ffc457;--low:#ff8f5a;--ok:#86dcb4;--high:#f6a6c9;--vhigh:#ff6f7d;--ink:#2a1e14}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--txt);font:600 23px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;padding-bottom:104px}
+main{max-width:740px;margin:auto;padding:14px 16px}
+h1{font-size:46px;margin:10px 0 2px}h2{font-size:34px;margin:8px 0}h3{font-size:27px;margin:6px 0}
+p{margin:8px 0}.dim{color:var(--dim)}small{font-size:19px}
+button,.btn{display:block;width:100%;border:0;border-radius:22px;padding:20px;margin:12px 0;font:800 27px system-ui,sans-serif;color:var(--ink);background:var(--acc);text-align:center;text-decoration:none;cursor:pointer}
+button:focus-visible,.btn:focus-visible,input:focus-visible,select:focus-visible{outline:5px solid var(--ok);outline-offset:3px}
+.lowb{background:var(--low);font-size:40px;padding:40px 18px}.okb{background:var(--ok)}.pink{background:var(--high)}
+.ghost{background:var(--card2);color:var(--txt)}.red{background:var(--vhigh)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid button{margin:0;min-height:120px}
+.card{background:var(--card);border-radius:22px;padding:16px 18px;margin:12px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1;min-width:120px}
+.row button{margin:6px 0;padding:14px;font-size:22px}
+input,select,textarea{width:100%;font:700 26px system-ui,sans-serif;padding:14px;border-radius:16px;border:3px solid var(--acc);background:var(--bg);color:var(--txt);margin:6px 0}
+.num{font-size:64px;text-align:center;padding:10px}
+.pill{display:inline-block;padding:4px 14px;border-radius:99px;color:var(--ink);font-weight:800}
+.p-low{background:var(--low)}.p-ok{background:var(--ok)}.p-high{background:var(--high)}.p-vhigh{background:var(--vhigh)}
+.big{font-size:38px;line-height:1.3}.huge{font-size:92px;color:var(--acc);text-align:center;font-weight:900;margin:6px 0}
+.tag.on{background:var(--acc);color:var(--ink)}
+ul{padding-left:28px}li{margin:6px 0}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:8px;padding:10px;background:#3a2638;z-index:9}
+#bar a,#bar button{flex:1;margin:0;padding:16px 6px;font-size:22px}
+#bar .home{background:var(--card2);color:var(--txt)}
+.log-item{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:2px solid var(--card2);padding:10px 0}
+.food{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:2px solid var(--card2)}
+.food button{width:auto;margin:0;padding:10px 18px;font-size:22px}
+svg text{font-family:system-ui,sans-serif}
+.hide{display:none}
+</style></head><body>
+<main id="app"></main>
+<div id="bar"><button class="home" onclick="go('home')">🏠 Home</button><a class="btn red" href="tel:911">📞 911</a></div>
+<script>
+const KEY='steady.v1';
+const DEF={low:70,high:180,vhigh:250,unit:'mg/dL',person:{name:'',num:''},logs:[],meal:[],voice:true};
+let S=Object.assign({},DEF,JSON.parse(localStorage.getItem(KEY)||'{}'));
+const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
+const app=document.getElementById('app');
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let timer=null;const stop=()=>{clearInterval(timer);timer=null;try{speechSynthesis.cancel()}catch(e){}};
+function say(t){if(!S.voice||!('speechSynthesis'in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.rate=.92;speechSynthesis.speak(u)}catch(e){}}
+function band(v){return v<S.low?'low':v>S.vhigh?'vhigh':v>S.high?'high':'ok'}
+const BAND={low:'Low',ok:'In range',high:'High',vhigh:'Very high'};
+const fmtT=ms=>new Date(ms).toLocaleString([], {weekday:'short',hour:'numeric',minute:'2-digit'});
+function go(v,...a){stop();window.scrollTo(0,0);(V[v]||V.home)(...a)}
+const V={};
+
+V.home=()=>{const last=S.logs[S.logs.length-1];
+ app.innerHTML=`<h1>Steady</h1><p class="dim">Sugar, one day at a time.</p>
+ ${last?`<div class="card"><small class="dim">Last number · ${fmtT(last.t)}</small><div class="row" style="align-items:center"><div class="huge" style="text-align:left">${last.v}</div><div><span class="pill p-${band(last.v)}">${BAND[band(last.v)]}</span><br><small class="dim">${esc(last.tag)}</small></div></div></div>`:''}
+ <button class="lowb" onclick="go('low')">I feel low</button>
+ <div class="grid">
+  <button onclick="go('log')">✍️ Log a number</button>
+  <button class="okb" onclick="go('plate')">🍽️ What do I eat?</button>
+  <button class="pink" onclick="go('week')">📈 My week</button>
+  <button class="ghost" onclick="go('sick')">🤒 Sick day</button>
+  <button class="ghost" onclick="go('hard')">💛 Hard day</button>
+  <button class="ghost" onclick="go('setup')">⚙️ My numbers</button>
+ </div>
+ <p class="dim"><small>Steady is a helper, not a doctor. Your care team's plan comes first. Everything stays on this phone.</small></p>`};
+
+/* ---------- LOW: rule of 15 ---------- */
+V.low=(round=1)=>{
+ app.innerHTML=`<h2>Low sugar · round ${round}</h2>
+ <div class="card big">Eat or drink <b>15 grams</b> of fast sugar now.</div>
+ <div class="card"><h3>Any one of these</h3><ul>
+ <li>4 glucose tablets (check the label)</li><li>Half a cup (4 oz) of juice or regular soda</li>
+ <li>1 tablespoon of sugar or honey</li><li>Hard candies or jellybeans (check the label)</li></ul>
+ <p class="dim"><small>Skip chocolate and peanut butter here. The fat makes the sugar slow.</small></p></div>
+ <button class="okb" onclick="go('wait',${round})">I had it. Start the 15-minute timer.</button>
+ <button class="red" onclick="go('severe')">Can't swallow, confused, or passing out</button>
+ ${S.person.num?`<a class="btn ghost" href="tel:${esc(S.person.num)}">📞 Call ${esc(S.person.name||'my person')}</a>`:''}`;
+ say('Low sugar. Eat or drink fifteen grams of fast sugar now. Then start the timer.')};
+
+V.wait=(round)=>{let left=15*60;
+ app.innerHTML=`<h2>Sit down. Wait.</h2><p class="big">Rest while the sugar works. Then check again.</p>
+ <div class="huge" id="t">15:00</div>
+ <button class="ghost" onclick="go('recheck',${round})">Check now</button>
+ <p class="dim"><small>Keep this screen open. Steady will speak when it's time.</small></p>`;
+ const el=document.getElementById('t');
+ timer=setInterval(()=>{left--;el.textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`;
+  if(left<=0){clearInterval(timer);try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){};go('recheck',round);say('Fifteen minutes. Time to check your sugar.')}},1000)};
+
+V.recheck=(round)=>{app.innerHTML=`<h2>Check your sugar</h2><p>What does the meter say?</p>
+ <input class="num" id="n" type="number" inputmode="numeric" placeholder="${S.low}">
+ <button onclick="recheckDone(${round})">That's my number</button>`;document.getElementById('n').focus()};
+function recheckDone(round){const v=+document.getElementById('n').value;if(!v)return;
+ S.logs.push({t:Date.now(),v,tag:'Low recheck',note:'round '+round});save();
+ if(v<S.low){if(round>=3){app.innerHTML=`<h2>Still low after ${round} rounds</h2><p class="big">Call for help now. Don't stay alone with this.</p>
+   <a class="btn red" href="tel:911">📞 Call 911</a>${S.person.num?`<a class="btn ghost" href="tel:${esc(S.person.num)}">Call ${esc(S.person.name||'my person')}</a>`:''}
+   <button onclick="go('low',${round+1})">Do another round</button>`;say('Still low. Call for help now.');return}
+  app.innerHTML=`<h2>${v} is still low</h2><p class="big">That's okay. We go again.</p><button class="lowb" onclick="go('low',${round+1})">Round ${round+1}</button>`;say('Still low. We go again.');return}
+ app.innerHTML=`<h2>${v}. You're back up.</h2><div class="card big">If your next meal is more than an hour away, eat a small snack with protein, like crackers and cheese or half a sandwich.</div>
+ <p>Good work. You handled it.</p><button class="okb" onclick="go('home')">Done</button>`;say('You are back up. If your next meal is more than an hour away, eat a small snack.')}
+
+V.severe=()=>{app.innerHTML=`<h2>Show this to someone</h2>
+ <div class="card big">This person has diabetes and their sugar is very low.</div>
+ <a class="btn red" href="tel:911">📞 Call 911 now</a>
+ <div class="card"><ul><li>If they can't swallow safely, <b>don't</b> put food or drink in their mouth.</li>
+ <li>If they have glucagon (a nose spray or a shot), give it following its package.</li>
+ <li>Roll them onto their side.</li><li>Stay with them until help comes.</li></ul></div>
+ ${S.person.num?`<a class="btn ghost" href="tel:${esc(S.person.num)}">Call ${esc(S.person.name||'their person')}</a>`:''}`;
+ say('This person has diabetes and their sugar is very low. Call nine one one.')};
+
+/* ---------- LOG ---------- */
+const TAGS=['Waking up','Before a meal','After a meal','Bedtime','Other'];
+V.log=()=>{let tag=TAGS[new Date().getHours()<10?0:new Date().getHours()>=21?3:1];
+ app.innerHTML=`<h2>Log a number</h2><input class="num" id="n" type="number" inputmode="numeric" placeholder="${S.unit}">
+ <div class="row" id="tags">${TAGS.map(t=>`<button class="ghost tag${t===tag?' on':''}" data-t="${t}">${t}</button>`).join('')}</div>
+ <input id="note" placeholder="Note (optional): pizza, walk, stress…">
+ <button onclick="logSave()">Save it</button>
+ <h3>Recent</h3><div class="card">${S.logs.slice(-8).reverse().map((l,i)=>`<div class="log-item"><div><b style="font-size:34px">${l.v}</b> <span class="pill p-${band(l.v)}">${BAND[band(l.v)]}</span><br><small class="dim">${fmtT(l.t)} · ${esc(l.tag)}${l.note?' · '+esc(l.note):''}</small></div><button class="ghost" style="width:auto;padding:10px 16px;font-size:20px;margin:0" onclick="undo(${S.logs.length-1-i})">Remove</button></div>`).join('')||'<p class="dim">No numbers yet.</p>'}</div>`;
+ document.querySelectorAll('#tags button').forEach(b=>b.onclick=()=>{tag=b.dataset.t;document.querySelectorAll('#tags button').forEach(x=>x.classList.toggle('on',x===b))});
+ window._tag=()=>tag;document.getElementById('n').focus()};
+function undo(i){if(confirm('Remove this number?')){S.logs.splice(i,1);save();go('log')}}
+function logSave(){const v=+document.getElementById('n').value;if(!v||v<20||v>700){alert('Type the number from your meter.');return}
+ S.logs.push({t:Date.now(),v,tag:window._tag(),note:document.getElementById('note').value.trim()});save();
+ const b=band(v);
+ if(b==='low'){go('low');return}
+ const msg={ok:'In range. Nice.',high:'A little high. Water, a short walk if you feel okay, and follow your plan.',vhigh:'Very high. If you have ketone strips, check for ketones. If ketones are moderate or high, or you are throwing up, call your doctor now.'}[b];
+ app.innerHTML=`<h2>Saved</h2><div class="huge">${v}</div><p style="text-align:center"><span class="pill p-${b}">${BAND[b]}</span></p><div class="card big">${msg}</div>
+ ${b==='vhigh'?`<button class="ghost" onclick="go('sick')">Open sick-day steps</button>`:''}
+ <button class="okb" onclick="go('home')">Done</button><button class="ghost" onclick="go('log')">Log another</button>`;say(String(v)+'. '+msg)}
+
+/* ---------- WEEK ---------- */
+V.week=()=>{const since=Date.now()-7*864e5,L=S.logs.filter(l=>l.t>=since);
+ const n=L.length,avg=n?Math.round(L.reduce((a,l)=>a+l.v,0)/n):0,inr=n?Math.round(100*L.filter(l=>band(l.v)==='ok').length/n):0,lows=L.filter(l=>l.v<S.low).length;
+ const all=S.logs.filter(l=>l.t>=Date.now()-90*864e5),avg90=all.length?all.reduce((a,l)=>a+l.v,0)/all.length:0;
+ const a1c=all.length>=30?((avg90+46.7)/28.7).toFixed(1):null;
+ const W=700,H=360,P=50,maxV=Math.max(300,...L.map(l=>l.v)),x=t=>P+(W-2*P)*(t-since)/(7*864e5),y=v=>H-P-(H-2*P)*v/maxV;
+ const days=[...Array(8)].map((_,i)=>since+i*864e5);
+ app.innerHTML=`<h2>My week</h2>
+ <div class="grid"><div class="card"><small class="dim">Average</small><div class="huge" style="font-size:60px">${n?avg:'–'}</div></div>
+ <div class="card"><small class="dim">In range</small><div class="huge" style="font-size:60px">${n?inr+'%':'–'}</div></div></div>
+ <div class="card"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Sugar numbers for the last 7 days">
+  <rect x="${P}" y="${y(S.high)}" width="${W-2*P}" height="${y(S.low)-y(S.high)}" fill="#86dcb4" opacity=".22"/>
+  <line x1="${P}" x2="${W-P}" y1="${y(S.low)}" y2="${y(S.low)}" stroke="#ff8f5a" stroke-width="3" stroke-dasharray="8 6"/>
+  <line x1="${P}" x2="${W-P}" y1="${y(S.high)}" y2="${y(S.high)}" stroke="#f6a6c9" stroke-width="3" stroke-dasharray="8 6"/>
+  <text x="4" y="${y(S.low)+7}" fill="#d9c79e" font-size="24">${S.low}</text><text x="4" y="${y(S.high)+7}" fill="#d9c79e" font-size="24">${S.high}</text>
+  ${days.slice(0,7).map(d=>`<text x="${x(d+432e5)}" y="${H-10}" fill="#d9c79e" font-size="24" text-anchor="middle">${new Date(d+432e5).toLocaleDateString([], {weekday:'short'})}</text>`).join('')}
+  <polyline fill="none" stroke="#ffc457" stroke-width="3" points="${L.map(l=>x(l.t)+','+y(l.v)).join(' ')}"/>
+  ${L.map(l=>`<circle cx="${x(l.t)}" cy="${y(l.v)}" r="9" fill="${{low:'#ff8f5a',ok:'#86dcb4',high:'#f6a6c9',vhigh:'#ff6f7d'}[band(l.v)]}"/>`).join('')}
+ </svg>${n?'':'<p class="dim">Log a few numbers and your week shows up here.</p>'}</div>
+ <div class="card"><p>${n} numbers this week · ${lows} low${lows===1?'':'s'}</p>
+ ${a1c?`<p>Rough A1C guess from your last 90 days: <b>${a1c}%</b></p><p class="dim"><small>Only a guess from finger-stick numbers (the ADA's average-to-A1C formula). Your lab A1C is the real one.</small></p>`:`<p class="dim"><small>After about 30 numbers, Steady can give a rough A1C guess.</small></p>`}</div>
+ <button class="ghost" onclick="exportCSV()">Save a list for my doctor</button>`};
+function exportCSV(){const rows=[['date','time','number','unit','when','note'],...S.logs.map(l=>{const d=new Date(l.t);return[d.toLocaleDateString(),d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}),l.v,S.unit,l.tag,l.note||'']})];
+ const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='steady-sugar-numbers.csv';a.click()}
+
+/* ---------- PLATE ---------- */
+const FOODS=[['Slice of bread',15],['Banana, medium',27],['Apple, medium',25],['Cooked rice, 1 cup',45],['Cooked pasta, 1 cup',43],['Potato, medium baked',37],['Tortilla, 6 inch corn',12],['Milk, 1 cup',12],['Plain yogurt, 1 cup',17],['Beans, half cup',20],['Hamburger bun',22],['Pineapple, half cup',10],['Orange juice, half cup',13],['Eggs, meat, fish, cheese',0],['Salad greens, broccoli, green beans',5]];
+V.plate=()=>{const tot=S.meal.reduce((a,m)=>a+m[1],0);
+ app.innerHTML=`<h2>What do I eat?</h2>
+ <div class="card"><svg viewBox="0 0 300 300" width="100%" style="max-width:340px;display:block;margin:auto" role="img" aria-label="Plate: half vegetables, a quarter protein, a quarter carbs">
+  <circle cx="150" cy="150" r="140" fill="#fbecc8"/><circle cx="150" cy="150" r="124" fill="#f3dfb3"/>
+  <path d="M150 26 A124 124 0 0 0 150 274 Z" fill="#86dcb4"/>
+  <path d="M150 26 A124 124 0 0 1 274 150 L150 150 Z" fill="#f6a6c9"/>
+  <path d="M274 150 A124 124 0 0 1 150 274 L150 150 Z" fill="#ffc457"/>
+  <text x="88" y="140" font-size="19" font-weight="800" fill="#2a1e14" text-anchor="middle">Half</text><text x="88" y="164" font-size="17" font-weight="700" fill="#2a1e14" text-anchor="middle">veggies</text>
+  <text x="205" y="105" font-size="17" font-weight="800" fill="#2a1e14" text-anchor="middle">Protein</text>
+  <text x="205" y="210" font-size="17" font-weight="800" fill="#2a1e14" text-anchor="middle">Carbs</text></svg>
+ <p>Half the plate: veggies like salad, broccoli, green beans. A quarter: protein like chicken, fish, eggs, beans. A quarter: carbs like rice, bread, potato, fruit. Water to drink.</p></div>
+ <h3>Count the carbs in this meal</h3>
+ <div class="card"><div class="huge" style="font-size:64px">${tot} g</div>
+ ${S.meal.map((m,i)=>`<div class="food"><span>${esc(m[0])} · ${m[1]} g</span><button class="ghost" onclick="S.meal.splice(${i},1);save();go('plate')">Take off</button></div>`).join('')}
+ ${S.meal.length?`<button class="ghost" onclick="S.meal=[];save();go('plate')">Start a new meal</button>`:''}</div>
+ <div class="card">${FOODS.map((f,i)=>`<div class="food"><span>${f[0]}<br><small class="dim">about ${f[1]} g</small></span><button onclick="addFood(${i})">Add</button></div>`).join('')}
+ <div class="row"><input id="fn" placeholder="Other food"><input id="fg" type="number" inputmode="numeric" placeholder="grams"></div><button class="ghost" onclick="addOther()">Add from the label</button></div>
+ <p class="dim"><small>Numbers are rough averages. The food label is always more exact. Ask your care team how many carbs fit your meals.</small></p>`};
+function addFood(i){S.meal.push(FOODS[i]);save();go('plate')}
+function addOther(){const n=document.getElementById('fn').value.trim(),g=+document.getElementById('fg').value;if(!n||isNaN(g))return;S.meal.push([n,g]);save();go('plate')}
+
+/* ---------- SICK ---------- */
+V.sick=()=>{app.innerHTML=`<h2>Sick day</h2><p>Being sick can push sugar up, even when you aren't eating much.</p>
+ <div class="card"><ul><li>Keep taking your diabetes medicine unless your doctor told you otherwise.</li>
+ <li>Check your sugar every 3 to 4 hours, and log it here.</li>
+ <li>Sip water or sugar-free drinks all day.</li>
+ <li>If you can't eat normal meals, get about 15 grams of carbs every hour: crackers, soup, half a cup of juice, or a popsicle.</li>
+ <li>If your sugar is over 240, check ketones if you have strips.</li></ul></div>
+ <div class="card"><h3>Call your doctor if</h3><ul><li>You've been throwing up or had diarrhea for more than 6 hours.</li><li>Ketones are moderate or high.</li><li>Your sugar stays over 240 even with your medicine.</li><li>You can't keep fluids down.</li></ul>
+ <p><b>Call 911</b> if breathing is hard, you're confused, or you can't stay awake.</p></div>
+ <button onclick="go('log')">Log a number</button>`};
+
+/* ---------- HARD DAY ---------- */
+V.hard=()=>{app.innerHTML=`<h2>Hard day</h2>
+ <div class="card big">Diabetes never takes a day off, and getting tired of it is normal. It even has a name: diabetes distress. It doesn't mean you're failing.</div>
+ <div class="card"><h3>Just one thing today</h3><ul><li>Check your sugar one time.</li><li>Drink one glass of water.</li><li>Take your medicine.</li><li>Walk to the mailbox and back.</li></ul><p>One is enough. Tomorrow is a new count.</p></div>
+ ${S.person.num?`<a class="btn okb" href="tel:${esc(S.person.num)}">📞 Call ${esc(S.person.name||'my person')}</a>`:''}
+ <div class="card"><p>If it's heavier than tired, if you're thinking about not being here, call or text <b>988</b>. Someone answers, any hour.</p>
+ <div class="row"><a class="btn pink" href="tel:988">Call 988</a><a class="btn pink" href="sms:988">Text 988</a></div></div>`};
+
+/* ---------- SETUP ---------- */
+V.setup=()=>{app.innerHTML=`<h2>My numbers</h2><p class="dim">Use the targets your care team gave you.</p>
+ <div class="card"><label>Low is under<input id="lo" type="number" value="${S.low}"></label>
+ <label>High is over<input id="hi" type="number" value="${S.high}"></label>
+ <label>Very high is over<input id="vh" type="number" value="${S.vhigh}"></label></div>
+ <div class="card"><label>My person's name<input id="pn" value="${esc(S.person.name)}" placeholder="Eve"></label>
+ <label>Their phone number<input id="pp" type="tel" value="${esc(S.person.num)}"></label></div>
+ <div class="card"><label style="display:flex;gap:12px;align-items:center"><input id="vo" type="checkbox" style="width:36px;height:36px" ${S.voice?'checked':''}> Read steps out loud</label></div>
+ <button onclick="setupSave()">Save</button>
+ <div class="card"><h3>Keep a copy</h3><button class="ghost" onclick="backup()">Save a copy of everything</button>
+ <label class="btn ghost">Bring back a copy<input type="file" accept=".json" class="hide" onchange="restore(this)"></label></div>`};
+function setupSave(){const lo=+document.getElementById('lo').value,hi=+document.getElementById('hi').value,vh=+document.getElementById('vh').value;
+ if(!(lo>=50&&hi>lo&&vh>hi)){alert('Check the numbers: low, then high, then very high.');return}
+ Object.assign(S,{low:lo,high:hi,vhigh:vh,voice:document.getElementById('vo').checked,person:{name:document.getElementById('pn').value.trim(),num:document.getElementById('pp').value.trim()}});save();go('home')}
+function backup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='steady-backup.json';a.click()}
+function restore(inp){const f=inp.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d.logs))throw 0;S=Object.assign({},DEF,d);save();alert('Brought back.');go('home')}catch(e){alert("That file isn't a Steady copy.")}})}
+
+go((location.hash||'').slice(1)||'home');
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script></body></html>
